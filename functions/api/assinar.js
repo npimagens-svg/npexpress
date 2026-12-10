@@ -2,6 +2,8 @@
  * Checkout transparente — Clube da Escova (NP Hair Express)
  * Cloudflare Pages Function: POST /api/assinar
  * Cria cliente + assinatura mensal (SÓ cartão de crédito) no Asaas.
+ * 10/12/2026: também vende o PACOTE ILIMITADO DE 3 MESES (página /ilimitado/): cobrança única no cartão,
+ * parcelada em 3x sem juros (POST /v3/payments com installmentCount + totalValue). Não é assinatura.
  * Requer env ASAAS_KEY (chave de API do Asaas) no projeto Pages.
  * Nunca logar dados de cartão.
  */
@@ -12,8 +14,25 @@ export const PLANOS = {
   "4cm":   { valor: 197.0, descricao: "Clube da Escova — 4 escovas/mês (curto/médio)" },
   "4long": { valor: 247.0, descricao: "Clube da Escova — 4 escovas/mês (longo)" },
   "8cm":   { valor: 347.0, descricao: "Clube da Escova — 8 escovas/mês (curto/médio)" },
-  "8long": { valor: 447.0, descricao: "Clube da Escova — 8 escovas/mês (longo)" }
+  "8long": { valor: 447.0, descricao: "Clube da Escova — 8 escovas/mês (longo)" },
+  // Pacote ilimitado de 3 meses (escova lisa, 1 por dia). `pacote` é o plano que o webhook do sistema grava.
+  "ilim3_cm":   { valor: 597.0, parcelas: 3, pacote: "ilimitado_curto_medio", descricao: "Clube da Escova — pacote ilimitado 3 meses (curto/médio)" },
+  "ilim3_long": { valor: 747.0, parcelas: 3, pacote: "ilimitado_longo", descricao: "Clube da Escova — pacote ilimitado 3 meses (longo)" }
 };
+
+// Versão do termo de desistência mostrado no último passo do checkout do pacote (página /ilimitado/).
+// Mudou o texto do termo na página: mude a versão aqui e em TERMO_VERSAO da página.
+export const TERMO_VERSAO = "2026-12-10-v1";
+
+/**
+ * externalReference da cobrança do pacote. É por ele que o webhook do sistema (asaas-webhook) reconhece o
+ * pacote, o plano, a origem da venda e o aceite do termo (versão + data/hora UTC do aceite).
+ * Formato: clube_pacote|<plano>|site|<versão do termo>|<aceite ISO>
+ */
+export function referenciaPacote(pacote, aceitoEm) {
+  const quando = (aceitoEm || new Date()).toISOString().replace(/\.\d{3}Z$/, "Z");
+  return ["clube_pacote", pacote, "site", TERMO_VERSAO, quando].join("|");
+}
 
 export class ErroValidacao extends Error {}
 
@@ -36,8 +55,10 @@ export function hojeSaoPaulo(agora) {
 
 /**
  * Função pura: valida a entrada e monta os payloads pro Asaas.
- * Retorna { plano, valor, cpf, customer, subscription }.
- * `subscription` vem SEM `customer` e SEM `remoteIp` — são adicionados na hora da chamada.
+ * Retorna { plano, valor, cpf, customer, subscription } para os planos por assinatura, ou
+ * { plano, valor, cpf, customer, pagamento } para o pacote de 3 meses (cobrança parcelada, sem assinatura).
+ * `subscription`/`pagamento` vêm SEM `customer` e SEM `remoteIp` — são adicionados na hora da chamada.
+ * O pacote exige `aceite_termo: true` (caixa de aceite do termo de desistência no último passo).
  * Lança ErroValidacao com mensagem em pt-BR se algo estiver errado.
  */
 export function montarPayloads(input) {
@@ -92,37 +113,58 @@ export function montarPayloads(input) {
   const ccv = soDigitos(cartao.ccv);
   if (ccv.length < 3 || ccv.length > 4) throw new ErroValidacao("Código de segurança (CVV) inválido.");
 
+  const customer = { name: nome, cpfCnpj: cpf, email: email, mobilePhone: celular };
+  const creditCard = {
+    holderName: nomeTitular,
+    number: numeroCartao,
+    expiryMonth: mesValidade,
+    expiryYear: anoValidade,
+    ccv: ccv
+  };
+  const creditCardHolderInfo = {
+    name: nome,
+    email: email,
+    cpfCnpj: cpf,
+    postalCode: cep,
+    addressNumber: numeroEndereco,
+    mobilePhone: celular
+  };
+
+  if (plano.pacote) {
+    if (input.aceite_termo !== true) {
+      throw new ErroValidacao("Marque que você leu e aceita as regras do pacote antes de pagar.");
+    }
+    return {
+      plano: input.plano,
+      valor: plano.valor,
+      cpf: cpf,
+      customer: customer,
+      pagamento: {
+        billingType: "CREDIT_CARD",
+        installmentCount: plano.parcelas,
+        totalValue: plano.valor,
+        dueDate: hojeSaoPaulo(),
+        description: plano.descricao,
+        externalReference: referenciaPacote(plano.pacote),
+        creditCard: creditCard,
+        creditCardHolderInfo: creditCardHolderInfo
+      }
+    };
+  }
+
   return {
     plano: input.plano,
     valor: plano.valor,
     cpf: cpf,
-    customer: {
-      name: nome,
-      cpfCnpj: cpf,
-      email: email,
-      mobilePhone: celular
-    },
+    customer: customer,
     subscription: {
       billingType: "CREDIT_CARD",
       value: plano.valor,
       nextDueDate: hojeSaoPaulo(),
       cycle: "MONTHLY",
       description: plano.descricao,
-      creditCard: {
-        holderName: nomeTitular,
-        number: numeroCartao,
-        expiryMonth: mesValidade,
-        expiryYear: anoValidade,
-        ccv: ccv
-      },
-      creditCardHolderInfo: {
-        name: nome,
-        email: email,
-        cpfCnpj: cpf,
-        postalCode: cep,
-        addressNumber: numeroEndereco,
-        mobilePhone: celular
-      }
+      creditCard: creditCard,
+      creditCardHolderInfo: creditCardHolderInfo
     }
   };
 }
@@ -191,7 +233,8 @@ async function asaas(env, metodo, caminho, corpo) {
  * então também conta. Cancelada = INACTIVE/removida, não conta.
  * ---------------------------------------------------------------------- */
 
-const VALORES_CLUBE = new Set(Object.values(PLANOS).map((p) => p.valor));
+// só os planos por assinatura: o pacote de 3 meses não é assinatura no Asaas
+const VALORES_CLUBE = new Set(Object.values(PLANOS).filter((p) => !p.pacote).map((p) => p.valor));
 const MAX_CLIENTES_CONFERIDOS = 10; // teto de chamadas (Pages: 50 subrequests por request)
 
 export class ErroConsulta extends Error {}
@@ -291,7 +334,7 @@ export function _limparTravas() { travas.clear(); }
 function chaveTrava(payloads) {
   const tel = normalizarTelefone(payloads.customer.mobilePhone);
   return [payloads.cpf, tel ? tel.oito : "", payloads.plano,
-    payloads.subscription.creditCard.number.slice(-4)].join("|");
+    (payloads.subscription || payloads.pagamento).creditCard.number.slice(-4)].join("|");
 }
 
 export async function onRequestPost(context) {
@@ -368,6 +411,21 @@ export async function onRequestPost(context) {
       // que não funciona no salão (aconteceu em 05/09: veio um fixo).
       // Atualiza com o que ela acabou de digitar. Best-effort: não bloqueia a venda.
       await asaas(env, "POST", "/customers/" + customerId, payloads.customer);
+    }
+
+    // (c) pacote de 3 meses: cobrança única parcelada no cartão (sem assinatura). O cartão é cobrado na hora;
+    // quem libera o acesso é o webhook do sistema, na confirmação do pagamento.
+    if (payloads.pagamento) {
+      const cobranca = await asaas(env, "POST", "/payments", {
+        ...payloads.pagamento,
+        customer: customerId,
+        remoteIp: request.headers.get("CF-Connecting-IP") || ""
+      });
+      if (!cobranca.ok || !cobranca.dados || !cobranca.dados.id) {
+        return json(422, { ok: false, erro: mensagemErroAsaas(cobranca.dados) });
+      }
+      criou = true;
+      return json(200, { ok: true, id: cobranca.dados.id, pacote: true });
     }
 
     // (c) cria a assinatura com cartão
