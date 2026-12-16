@@ -87,6 +87,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"></noscript>
+    <!-- Anton: título do banner do Clube ilimitado -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
+    <link rel="preload" as="image" href="/ilimitado/img/banner-loira.webp" type="image/webp">
     
     <!-- ÍCONES (FontAwesome) -->
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
@@ -544,6 +547,94 @@
             
             .step-item { margin-bottom: 30px; }
         }
+
+        /* --- BANNER CLUBE ILIMITADO --- */
+        .promo-ilimitado {
+            display: block;
+            margin-top: 76px; /* altura do header fixo */
+            background: radial-gradient(circle at 72% 45%, rgba(247,161,0,.32) 0, rgba(247,161,0,0) 42%), #120c08;
+            color: #f7f1e8;
+            overflow: hidden;
+        }
+        .promo-ilimitado:hover .promo-btn { background: #ffb524; }
+        .promo-inner {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 40px;
+            min-height: 420px;
+        }
+        .promo-texto {
+            flex: 1;
+            max-width: 560px;
+            text-align: center;
+            align-self: center;
+            padding: 48px 0;
+        }
+        .promo-tag {
+            display: block;
+            font-size: .8rem;
+            font-weight: 600;
+            letter-spacing: .16em;
+            text-transform: uppercase;
+            color: #F7A100;
+            margin-bottom: 14px;
+        }
+        .promo-titulo {
+            font-family: 'Anton', Impact, sans-serif;
+            font-weight: 400;
+            text-transform: uppercase;
+            line-height: 1;
+            font-size: 4.2rem;
+            color: #f7f1e8;
+        }
+        .promo-preco {
+            display: block;
+            font-family: 'Anton', Impact, sans-serif;
+            text-transform: uppercase;
+            line-height: 1.05;
+            font-size: 2.6rem;
+            color: #F7A100;
+            margin-top: 10px;
+        }
+        .promo-sub {
+            font-size: 1.05rem;
+            color: #e6dccd;
+            margin: 18px auto 26px;
+            max-width: 460px;
+        }
+        .promo-btn {
+            display: inline-block;
+            background: #F7A100;
+            color: #150e09;
+            font-weight: 700;
+            font-size: 1.05rem;
+            padding: 16px 38px;
+            border-radius: 50px;
+            transition: background .2s;
+        }
+        .promo-nota {
+            display: block;
+            font-size: .85rem;
+            color: #b9ab97;
+            margin-top: 12px;
+        }
+        .promo-foto { flex: 0 0 auto; line-height: 0; }
+        .promo-foto img { width: 340px; height: auto; display: block; }
+        .promo-ilimitado + .hero { padding-top: 70px; min-height: auto; }
+
+        @media (max-width: 768px) {
+            .promo-quebra { display: block; }
+            .promo-tag { font-size: .72rem; letter-spacing: .12em; }
+            .promo-ilimitado { margin-top: 117px; background: radial-gradient(circle at 50% 78%, rgba(247,161,0,.30) 0, rgba(247,161,0,0) 55%), #120c08; }
+            .promo-inner { flex-direction: column; align-items: center; gap: 0; min-height: 0; }
+            .promo-texto { padding: 32px 0 8px; }
+            .promo-titulo { font-size: 3rem; }
+            .promo-preco { font-size: 1.9rem; }
+            .promo-sub { font-size: .98rem; margin: 14px auto 20px; }
+            .promo-foto img { width: 230px; margin-top: 18px; }
+            .promo-ilimitado + .hero { padding-top: 50px; }
+        }
     </style>
 </head>
 <body>
@@ -569,6 +660,33 @@
             </a>
         </div>
     </header>
+
+    <!-- BANNER CLUBE DA ESCOVA ILIMITADO -->
+    <a class="promo-ilimitado" href="/ilimitado/" aria-label="Clube da Escova ilimitado: escova lisa todo dia por 3 meses, 3x de R$ 199. Ver o pacote">
+        <div class="container promo-inner">
+            <div class="promo-texto">
+                <span class="promo-tag">Novidade · Clube da Escova ilimitado</span>
+                <h2 class="promo-titulo">Escova lisa <span class="promo-quebra">todo dia</span></h2>
+                <span class="promo-preco">3 meses em 3x de R$ 199</span>
+                <p class="promo-sub">Uma por dia, sem marcar hora. Com 3 escovas no mês o pacote já se paga.</p>
+                <span class="promo-btn">Quero meu pacote</span>
+                <span class="promo-nota">Cabelo longo: 3x de R$ 249 · sem juros</span>
+            </div>
+            <div class="promo-foto">
+                <img src="/ilimitado/img/banner-loira.webp" alt="Cliente de cabelo loiro liso, de escova feita" width="600" height="902" fetchpriority="high" decoding="async">
+            </div>
+        </div>
+    </a>
+    <script>
+    // O header é fixo e muda de altura no celular (o logo quebra em duas linhas): o banner começa logo abaixo dele.
+    (function () {
+        var banner = document.querySelector('.promo-ilimitado'), header = document.querySelector('header');
+        function ajustar() { if (banner && header) banner.style.marginTop = header.offsetHeight + 'px'; }
+        ajustar();
+        window.addEventListener('resize', ajustar);
+        if (document.fonts) document.fonts.ready.then(ajustar);
+    })();
+    </script>
 
     <!-- HERO SECTION -->
     <section class="hero">

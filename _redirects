@@ -1,2 +1,5 @@
 /fila https://suavezexpress.vercel.app/fila 302
 /fila/ https://suavezexpress.vercel.app/fila 302
+/clube /ilimitado/ 301
+/clube/ /ilimitado/ 301
+/clube/* /ilimitado/ 301
