@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
+  <script>
+    // Link de recuperação: lê o código do #r= e limpa o endereço ANTES do GTM e do Pixel, para ele não ir a terceiros.
+    (function () { var m = /^#r=([0-9a-f-]{36})$/i.exec(location.hash); if (m) { window.__retomar = m[1]; history.replaceState(null, "", location.pathname + location.search); } })();
+  </script>
 <!-- Google Tag Manager -->
 <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
@@ -1310,7 +1314,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   // Deep-link: /ilimitado/?assinar=ilim3_cm|ilim3_long abre o checkout direto no pacote
   document.addEventListener("DOMContentLoaded", function () {
     var k = new URLSearchParams(location.search).get("assinar");
-    var r = new URLSearchParams(location.search).get("r");
+    var r = window.__retomar;
     if (k && CHECKOUT_PLANOS[k]) setTimeout(function () { abrirCheckout(k); if (r) retomarCheckout(r); }, 400);
   });
 
