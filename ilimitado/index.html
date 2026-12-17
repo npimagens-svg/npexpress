@@ -1260,6 +1260,23 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   var coTermo = document.getElementById("co-termo");
   var coAceite = document.getElementById("co-aceite");
 
+  var leadId = null;
+  function chamarLead(corpo) {
+    return fetch("https://ewxiaxsmohxuabcmxuyc.supabase.co/functions/v1/clube-lead", {
+      method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(corpo)
+    }).then(function (r) { return r.json(); }).catch(function () { return null; });
+  }
+  function retomarCheckout(id) {
+    chamarLead({ retomar: id }).then(function (d) {
+      if (!d || !d.ok) return;
+      leadId = id;
+      document.getElementById("co-nome").value = d.nome || "";
+      var t = String(d.whatsapp || "").replace(/^55(?=\d{10,11}$)/, "");
+      document.getElementById("co-celular").value = t.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
+      document.getElementById("co-email").value = d.email || "";
+      irPasso(2);
+    });
+  }
   function irPasso(n) {
     var pagamento = n === 2;
     coStep1.hidden = pagamento;
@@ -1293,7 +1310,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   // Deep-link: /ilimitado/?assinar=ilim3_cm|ilim3_long abre o checkout direto no pacote
   document.addEventListener("DOMContentLoaded", function () {
     var k = new URLSearchParams(location.search).get("assinar");
-    if (k && CHECKOUT_PLANOS[k]) setTimeout(function () { abrirCheckout(k); }, 400);
+    var r = new URLSearchParams(location.search).get("r");
+    if (k && CHECKOUT_PLANOS[k]) setTimeout(function () { abrirCheckout(k); if (r) retomarCheckout(r); }, 400);
   });
 
   function abrirCheckout(planoKey) {
@@ -1390,8 +1408,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return mostrarErro("E-mail inválido.");
     var p = CHECKOUT_PLANOS[planoAtivo];
     track("Lead", { content_name: "Clube Ilimitado 3 meses", value: p.valor, currency: "BRL" });
-    // Sem captura de lead no servidor aqui: a mensagem automática de carrinho abandonado do sistema fala da
-    // assinatura do Clube e aponta para /clube/. Entra nesta página quando existir a versão do pacote.
+    // Abandono: guarda o contato; 10 min sem compra, o sistema manda o link que abre direto no cartão.
+    leadId = null;
+    chamarLead({ nome: nome, whatsapp: celular, email: email, valor: p.valor,
+      plano: "Pacote ilimitado 3 meses, " + (planoAtivo === "ilim3_long" ? "cabelo longo" : "curto ou médio") })
+      .then(function (d) { if (d && d.id) leadId = d.id; });
     irPasso(2);
     var cardInput = document.getElementById("co-card-numero");
     if (cardInput) cardInput.focus({ preventScroll: true });
@@ -1540,6 +1561,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           // browser nao conhece esse id, entao os dois nunca deduplicariam e o
           // Meta contava a mesma venda duas vezes.
           track("Subscribe", evParams);
+          if (leadId) chamarLead({ concluido: leadId });
           coFormView.hidden = true;
           coSucesso.hidden = false;
           coSucesso.scrollIntoView({ block: "nearest" });
